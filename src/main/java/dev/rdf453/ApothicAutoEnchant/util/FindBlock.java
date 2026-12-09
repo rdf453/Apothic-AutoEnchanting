@@ -37,33 +37,32 @@ public class FindBlock {
 
         
         for(BlockPos targetPos: BlockPos.betweenClosed(minPos,maxPos)) {
-            
             BlockEntity be = level.getBlockEntity(targetPos);
-            if(be == null) continue;
-
-            //에라모르겠다 이판사판 한놈만 걸려라
-            //특정 모드 메인 클래스 저격
-            String className = be.getClass().getSimpleName().toLowerCase();
-            if
-            (
-            (be instanceof Container container && container.getContainerSize()>=9)
-            || be instanceof RandomizableContainerBlockEntity 
-            || be instanceof ChestBlockEntity
-            || className.contains("chest")
-            || className.contains("barrel")
-            || className.contains("vault")
-            || className.contains("drawer")
-            || className.contains("backpack")
-            || className.contains("storage")
-            || className.contains("crate")
-            )return Optional.of(targetPos.immutable());
-            
-
-
+            if (isStorage(be)) {
+                return Optional.of(targetPos.immutable());
+            }
         }
         // 저장소을 찾지 못하면 비어 있음으로 반환해 토글 차단/재탐색에 사용한다.
         return Optional.empty();
 
+    }
+
+    public static boolean isStorage(BlockEntity be) {
+        if (be == null) {
+            return false;
+        }
+
+        String className = be.getClass().getSimpleName().toLowerCase();
+        return (be instanceof Container container && container.getContainerSize() >= 9)
+                || be instanceof RandomizableContainerBlockEntity
+                || be instanceof ChestBlockEntity
+                || className.contains("chest")
+                || className.contains("barrel")
+                || className.contains("vault")
+                || className.contains("drawer")
+                || className.contains("backpack")
+                || className.contains("storage")
+                || className.contains("crate");
     }
 
 

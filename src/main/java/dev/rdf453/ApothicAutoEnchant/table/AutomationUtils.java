@@ -7,6 +7,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.Slot;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
@@ -26,43 +27,55 @@ public final class AutomationUtils {
 
     // id 매핑
     public static void costSetter(TableBlockEntity tbe, int id) {
-        tbe.toggleCost = id - 3;
+        tbe.toggleCost = id;
         tbe.setChanged();
     }
 
     // 자동화 토글
-    public static void toggleAutoEnabled(TableBlockEntity tbe) {
+    public static void toggleAutoEnabled(TableBlockEntity tbe, Player player) {
         tbe.setAutoEnabled = !tbe.setAutoEnabled;
+        tbe.creativeAutomation = tbe.setAutoEnabled && player.getAbilities().instabuild;
         tbe.setChanged();
     }
 
     // 10레벨 주입
     public static void inject10Lv(TableBlockEntity tbe, Player player) {
-        int needed = XpTransfer.getXpNeedPoint(player, Math.max(0, player.experienceLevel - 10));
+        int levelsToTransfer = Math.min(10, Math.max(0, player.experienceLevel));
+        if (levelsToTransfer == 0)
+            return;
 
-        tbe.xpTank -= needed;
-        player.giveExperiencePoints(needed);
+        int currentXp = XpTransfer.getTotalExperience(player);
+        int remainingXp = XpTransfer.getXpForLevelWithProgress(
+                player, player.experienceLevel - levelsToTransfer);
+        int transferred = currentXp - remainingXp;
+        if (transferred <= 0)
+            return;
+
+        tbe.xpTank += transferred;
+        player.giveExperiencePoints(-transferred);
         tbe.setChanged();
     }
 
     // 모든 레벨 주입
     public static void injectAllLv(TableBlockEntity tbe, Player player) {
-        if (player.experienceLevel <= 0)
+        int transferred = XpTransfer.getTotalExperience(player);
+        if (transferred <= 0)
             return;
-        int needed = XpTransfer.getXpNeedPoint(player, 0);
 
-        tbe.xpTank -= needed;
-        player.giveExperiencePoints(needed);
+        tbe.xpTank += transferred;
+        player.giveExperiencePoints(-transferred);
         tbe.setChanged();
     }
 
     // 10레벨 회수
     public static void eject10Lv(TableBlockEntity tbe, Player player) {
-        if (tbe.xpTank < 0)
+        if (tbe.xpTank <= 0)
             return;
-        int needed = XpTransfer.getXpNeedPoint(player, player.experienceLevel + 10);
+        int currentXp = XpTransfer.getTotalExperience(player);
+        int targetXp = XpTransfer.getXpForLevelWithProgress(player, player.experienceLevel + 10);
+        int needed = targetXp - currentXp;
 
-        if (tbe.xpTank < needed)
+        if (needed <= 0 || tbe.xpTank < needed)
             return;
         tbe.xpTank -= needed;
         player.giveExperiencePoints(needed);
@@ -72,7 +85,8 @@ public final class AutomationUtils {
 
     // 레벨 전부 회수
     public static void ejectAllLv(TableBlockEntity tbe, Player player) {
-        player.giveExperiencePoints((int) tbe.xpTank);
+        int transferred = Math.max(0, tbe.xpTank);
+        player.giveExperiencePoints(transferred);
         tbe.xpTank = 0;
         tbe.setChanged();
     }
@@ -85,8 +99,9 @@ public final class AutomationUtils {
         BlockEntity blockEntity = tbe.tableLevel().getBlockEntity(tbe.libraryPos.get());
         if (blockEntity instanceof EnchLibraryTile lib) {
             // 버퍼네 뭐네 하지말고 도서관 NBT로 직송
-            if (em.getSlot(0).getItem().is(Items.ENCHANTED_BOOK)) {
-                lib.depositBook(em.getSlot(IO_SLOT).getItem());
+            ItemStack result = em.getEnchantmentItemResult();
+            if (result.is(Items.ENCHANTED_BOOK)) {
+                lib.depositBook(result);
                 em.getSlot(IO_SLOT).set(ItemStack.EMPTY);
             }
         }

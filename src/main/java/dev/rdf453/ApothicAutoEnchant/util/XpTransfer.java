@@ -14,8 +14,21 @@ import net.minecraft.world.entity.player.Player;
  */
 public class XpTransfer {
     
-    
+    private XpTransfer() {}
 
+    public static int getTotalExperience(Player player) {
+        int level = Math.max(0, player.experienceLevel);
+        int xpForNextLevel = getXpForLevel(level + 1) - getXpForLevel(level);
+        int barXp = (int) (player.experienceProgress * xpForNextLevel);
+        return getXpForLevel(level) + barXp;
+    }
+
+    public static int getXpForLevelWithProgress(Player player, int targetLevel) {
+        int level = Math.max(0, targetLevel);
+        int xpForNextLevel = getXpForLevel(level + 1) - getXpForLevel(level);
+        int barXp = (int) (player.experienceProgress * xpForNextLevel);
+        return getXpForLevel(level) + barXp;
+    }
 
     public static int getXpForLevel(int level) {
         if (level <= 0) return 0;
@@ -26,17 +39,7 @@ public class XpTransfer {
 
     
     public static int getXpNeedPoint(Player player, int targetLevel) {
-        int currentLevel = player.experienceLevel;
-
-        if (targetLevel <= currentLevel) return 0;
-
-        // 목표 레벨까지의 단순 레벨 차이 XP
-        int xpForLevels = getXpForLevel(targetLevel) - getXpForLevel(currentLevel);
-
-        // 현재 경험치 바에 이미 채워져 있는 XP 포인트 (이미 얻은 거니까 차감해야 함)
-        int currentBarXp = Math.round(player.getXpNeededForNextLevel() * player.experienceProgress);
-
-        return xpForLevels - currentBarXp;
+        return Math.max(0, getXpForLevel(targetLevel) - getTotalExperience(player));
     }
 
     public static int getLevelForExperience(long xp) {

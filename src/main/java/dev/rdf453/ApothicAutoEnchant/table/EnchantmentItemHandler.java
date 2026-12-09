@@ -2,6 +2,8 @@ package dev.rdf453.ApothicAutoEnchant.table;
 
 import net.minecraft.world.item.Items;
 import net.neoforged.neoforge.attachment.AttachmentType;
+import net.neoforged.neoforge.registries.DeferredRegister;
+import net.neoforged.neoforge.registries.NeoForgeRegistries;
 import net.neoforged.neoforge.transfer.item.ItemResource;
 import net.neoforged.neoforge.transfer.item.ItemStacksResourceHandler;
 
@@ -14,6 +16,13 @@ public class EnchantmentItemHandler extends ItemStacksResourceHandler {
 
     public static final AttachmentType<EnchantmentItemHandler> TYPE = AttachmentType
             .serializable(EnchantmentItemHandler::new).build();
+
+    public static final DeferredRegister<AttachmentType<?>> ATTACHMENTS =
+            DeferredRegister.create(NeoForgeRegistries.Keys.ATTACHMENT_TYPES, "apothic_auto_enchanting");
+
+    static {
+        ATTACHMENTS.register("enchantment_item_handler", () -> TYPE);
+    }
 
     public EnchantmentItemHandler() {
         super(2);
@@ -37,6 +46,11 @@ public class EnchantmentItemHandler extends ItemStacksResourceHandler {
             case FUEL_SLOT -> 64;
             default -> 0;
         };
+    }
+
+    @Override
+    protected int getCapacity(int index, ItemResource resource) {
+        return (int) getCapacityAsLong(index, resource);
     }
 
 }

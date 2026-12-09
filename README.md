@@ -1,33 +1,41 @@
 # Apothic Auto Enchanting
 
-Apothic Enchanting 기반 자동 마법부여 보조 모드입니다.
+An automation add-on for Apothic Enchanting. **Apothic Enchanting is required.**
 
-## 기능 요약
+## Usage
 
-- 자동 마법 부여대 블록 추가
-- 블록 우클릭 동작 분기
-	- 일반 우클릭: 자동화 UI
-	- 웅크린 우클릭: 원본 Apothic Enchanting UI
-- 도서관/재료 연동 기반 자동 처리 로직
-- 인첸트 테이블 기준 +-3칸의 도서관과 상자(배낭,서랍등의 저장소)에 엑세스하여 자동화를 처리합니다
+The table works much like a vanilla enchanting table, but nearby storage and an Alexandria's Library are required for automation.
+
+1. Put the XP you want to use into the table with the XP transfer buttons.
+2. Select an enchantment level and press **OFF** to start automation.
+3. The table uses books and lapis lazuli from nearby storage.
+
+In Creative Mode, put books and lapis lazuli in nearby storage, select an enchantment level, and press **OFF**. No XP is needed.
+
+## Requirements
+
+- Minecraft 26.1.2
+- NeoForge 26.1.2.78+
+- Apothic Enchanting
+
+---
+
+# Apothic Auto Enchanting
+
+Apothic Enchanting 애드온 모드입니다. **Apothic Enchanting을 반드시 설치해야 합니다.**
+
+## 사용법
+
+바닐라 인챈트 테이블과 비슷하게 사용할 수 있지만, 자동화를 위해 주변에 보관소와 알렉산드리아의 도서관이 필요합니다.
+
+1. 레벨 입출력 버튼으로 사용할 XP를 장치에 넣습니다.
+2. 인챈트 레벨을 선택하고 **OFF**을 눌러 자동화를 시작합니다.
+3. 장치는 주변 보관소에서 책과 청금석을 가져와 사용합니다.
+
+크리에이티브 모드에서는 주변 보관소에 책과 청금석을 넣고, 인챈트 레벨을 선택한 뒤 **OFF**을 누르면 됩니다. XP는 필요하지 않습니다.
 
 ## 요구 사항
 
 - Minecraft 26.1.2
 - NeoForge 26.1.2.78+
 - Apothic Enchanting
-
-## 빌드
-
-```bash
-./gradlew clean jar
-```
-
-산출물:
-
-- build/libs/apothic_auto_enchanting-<version>.jar
-
-## 개발 메모
-
-- 모드 ID는 apothic_auto_enchanting으로 고정합니다.
-

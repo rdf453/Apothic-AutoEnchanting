@@ -37,6 +37,7 @@ public class ApothicAutoEnchanting {
         AutoEnchantingTableBlock.ITEMS.register(bus);
         EnchantMenu.MENUS.register(bus);
         TableBlockEntity.BLOCK_ENTITIES.register(bus);
+        EnchantmentItemHandler.ATTACHMENTS.register(bus);
         
         // 1. 클라이언트 전용 화면 등록 리스너 연결
         bus.addListener(EnchTableScreen::registerScreens);
@@ -47,7 +48,7 @@ public class ApothicAutoEnchanting {
     
 
     
-    
+    //크리에이티브 탭에 아이템 추가 필요,블럭,아이템 텍스처 설정 필요
     @SubscribeEvent
     public static void BuildContent(BuildCreativeModeTabContentsEvent e) {
         if(e.getTabKey()==CreativeModeTabs.FUNCTIONAL_BLOCKS) e.accept(AutoEnchantingTableBlock.BLOCK_ITEM.get());
