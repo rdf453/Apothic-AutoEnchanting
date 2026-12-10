@@ -2,7 +2,7 @@ package dev.rdf453.ApothicAutoEnchant.table;
 
 import javax.annotation.Nullable;
 
-import dev.shadowsoffire.apothic_enchanting.table.ApothEnchantingTableBlock;
+import dev.shadowsoffire.apotheosis.ench.table.ApothEnchantBlock;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
@@ -13,83 +13,71 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityTicker;
 import net.minecraft.world.level.block.entity.BlockEntityType;
-import net.minecraft.world.level.block.entity.EnchantingTableBlockEntity;
+import net.minecraft.world.level.block.entity.EnchantmentTableBlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
-import net.neoforged.neoforge.registries.DeferredBlock;
-import net.neoforged.neoforge.registries.DeferredItem;
-import net.neoforged.neoforge.registries.DeferredRegister;
-import net.neoforged.neoforge.transfer.ResourceHandler;
-import net.neoforged.neoforge.transfer.item.ItemResource;
-import org.jetbrains.annotations.NotNull;
+import net.minecraftforge.items.IItemHandler;
+import net.minecraftforge.registries.DeferredRegister;
+import net.minecraftforge.registries.ForgeRegistries;
+import net.minecraftforge.registries.RegistryObject;
 
-public class AutoEnchantingTableBlock extends ApothEnchantingTableBlock {
-
-    public AutoEnchantingTableBlock(Block.Properties prop) {
-        super(prop);
-    }
-    //파괴시 아이템/xp 떨구기
-    @Override
-    protected void affectNeighborsAfterRemoval(BlockState state, ServerLevel level, BlockPos pos,
-            boolean movedByPiston) {
-        if (level.getBlockEntity(pos) instanceof TableBlockEntity be) {
-            EnchantmentItemHandler handler = be.getData(EnchantmentItemHandler.TYPE);
-            for (int index = 0; index < handler.size(); index++) {
-                ItemResource resource = handler.getResource(index);
-                int amount = handler.getAmountAsInt(index);
-
-                if (!resource.isEmpty() && amount > 0) {
-                    Block.popResource(level, pos, resource.toStack(amount));
-                }
-            }
-            if (be.getxpTank() > 0) {
-                ExperienceOrb.award(
-                        level,
-                        Vec3.atCenterOf(pos),
-                        be.xpTank);
-            }
-        }
+public class AutoEnchantingTableBlock extends ApothEnchantBlock {
+    public AutoEnchantingTableBlock() {
+        super();
     }
 
-    //레지스터 등록
-    public static final DeferredRegister.Blocks BLOCKS = DeferredRegister.createBlocks("apothic_auto_enchanting");
-    public static final DeferredRegister.Items ITEMS = DeferredRegister.createItems("apothic_auto_enchanting");
+    public static final DeferredRegister<Block> BLOCKS =
+            DeferredRegister.create(ForgeRegistries.BLOCKS, "apothic_auto_enchanting");
+    public static final DeferredRegister<net.minecraft.world.item.Item> ITEMS =
+            DeferredRegister.create(ForgeRegistries.ITEMS, "apothic_auto_enchanting");
 
-    public static final DeferredBlock<AutoEnchantingTableBlock> BLOCK_HOLDER = BLOCKS.registerBlock(
-            "auto_enchanting_table",
-            AutoEnchantingTableBlock::new,
-            properties -> properties.destroyTime(2.5f));
+    public static final RegistryObject<AutoEnchantingTableBlock> BLOCK_HOLDER =
+            BLOCKS.register("auto_enchanting_table", AutoEnchantingTableBlock::new);
+    public static final RegistryObject<BlockItem> BLOCK_ITEM = ITEMS.register("auto_enchanting_table",
+            () -> new BlockItem(BLOCK_HOLDER.get(), new net.minecraft.world.item.Item.Properties()));
 
-    public static final DeferredItem<BlockItem> BLOCK_ITEM = ITEMS.registerSimpleBlockItem(
-            "auto_enchanting_table",
-            BLOCK_HOLDER);
-    //블럭엔티티 연결
     @Override
     public BlockEntity newBlockEntity(BlockPos pos, BlockState state) {
         return new TableBlockEntity(pos, state);
     }
-    //틱 이벤트 연결
+
+    @Override
+    public void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean movedByPiston) {
+        if (state.getBlock() != newState.getBlock()) {
+            BlockEntity blockEntity = level.getBlockEntity(pos);
+            if (blockEntity instanceof TableBlockEntity table) {
+                if (!level.isClientSide && level instanceof ServerLevel serverLevel) {
+                    IItemHandler inventory = table.getInventory();
+                    for (int slot = 0; slot < inventory.getSlots(); slot++) {
+                        net.minecraft.world.item.ItemStack stack = inventory.getStackInSlot(slot);
+                        if (!stack.isEmpty()) {
+                            Block.popResource(level, pos, stack);
+                        }
+                    }
+                    if (table.getxpTank() > 0) {
+                        ExperienceOrb.award(serverLevel, Vec3.atCenterOf(pos), table.getxpTank());
+                    }
+                }
+                level.removeBlockEntity(pos);
+            }
+        }
+    }
+
     @Nullable
     @Override
-    public <T extends BlockEntity> BlockEntityTicker<T> getTicker(Level level, BlockState state,
-            BlockEntityType<T> type) {
-        if (level.isClientSide())
+    public <T extends BlockEntity> BlockEntityTicker<T> getTicker(
+            Level level, BlockState state, BlockEntityType<T> type) {
+        if (level.isClientSide) {
             return createTickerHelper(type, TableBlockEntity.BLOCK_ENTITY_TYPE_HOLDER.get(),
-                    (tickerLevel, tickerPos, tickerState, tickerBlockEntity) -> {
-                        if (tickerBlockEntity instanceof TableBlockEntity tableBlockEntity) {
-                            EnchantingTableBlockEntity.bookAnimationTick(tickerLevel, tickerPos, tickerState, tableBlockEntity);
-                        }
-                    });
-
+                    (tickerLevel, tickerPos, tickerState, tickerBlockEntity) ->
+                            EnchantmentTableBlockEntity.bookAnimationTick(
+                                    tickerLevel, tickerPos, tickerState, tickerBlockEntity));
+        }
         return createTickerHelper(type, TableBlockEntity.BLOCK_ENTITY_TYPE_HOLDER.get(),
-                (tickerLevel, tickerPos, tickerState, tickerBlockEntity) -> {
-                    if (tickerBlockEntity instanceof TableBlockEntity tableBlockEntity) {
-                        TableBlockEntity.serverTick(tickerLevel, tickerPos, tickerState, tableBlockEntity);
-                    }
-                });
+                TableBlockEntity::serverTick);
     }
-    //아이템 핸들러 반환
-    public static @NotNull ResourceHandler<ItemResource> getItemHandler(TableBlockEntity be, Direction dir) {
-        return be.getData(EnchantmentItemHandler.TYPE);
+
+    public static IItemHandler getItemHandler(TableBlockEntity blockEntity, Direction direction) {
+        return blockEntity.getInventory();
     }
 }

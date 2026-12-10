@@ -1,56 +1,44 @@
 package dev.rdf453.ApothicAutoEnchant.table;
 
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
-import net.neoforged.neoforge.attachment.AttachmentType;
-import net.neoforged.neoforge.registries.DeferredRegister;
-import net.neoforged.neoforge.registries.NeoForgeRegistries;
-import net.neoforged.neoforge.transfer.item.ItemResource;
-import net.neoforged.neoforge.transfer.item.ItemStacksResourceHandler;
+import net.minecraftforge.items.ItemStackHandler;
 
+public class EnchantmentItemHandler extends ItemStackHandler {
+    public static final int IO_SLOT = 0;
+    public static final int FUEL_SLOT = 1;
 
-
-public class EnchantmentItemHandler extends ItemStacksResourceHandler {
-
-    private static final int IO_SLOT = 0;
-    private static final int FUEL_SLOT = 1;
-
-    public static final AttachmentType<EnchantmentItemHandler> TYPE = AttachmentType
-            .serializable(EnchantmentItemHandler::new).build();
-
-    public static final DeferredRegister<AttachmentType<?>> ATTACHMENTS =
-            DeferredRegister.create(NeoForgeRegistries.Keys.ATTACHMENT_TYPES, "apothic_auto_enchanting");
-
-    static {
-        ATTACHMENTS.register("enchantment_item_handler", () -> TYPE);
-    }
+    private final Runnable contentsChanged;
 
     public EnchantmentItemHandler() {
+        this(() -> {});
+    }
+
+    public EnchantmentItemHandler(Runnable contentsChanged) {
         super(2);
+        this.contentsChanged = contentsChanged;
     }
 
     @Override
-    public boolean isValid(int index, ItemResource resource) {
-        return switch (index) {
-            case IO_SLOT -> resource.is(Items.BOOK)
-                    || resource.is(Items.ENCHANTED_BOOK);
-            case FUEL_SLOT -> resource.is(Items.LAPIS_LAZULI);
+    protected void onContentsChanged(int slot) {
+        this.contentsChanged.run();
+    }
+
+    @Override
+    public boolean isItemValid(int slot, ItemStack stack) {
+        return switch (slot) {
+            case IO_SLOT -> stack.is(Items.BOOK) || stack.is(Items.ENCHANTED_BOOK);
+            case FUEL_SLOT -> stack.is(Items.LAPIS_LAZULI);
             default -> false;
         };
-
     }
 
     @Override
-    public long getCapacityAsLong(int index, ItemResource resource) {
-        return switch (index) {
+    public int getSlotLimit(int slot) {
+        return switch (slot) {
             case IO_SLOT -> 1;
             case FUEL_SLOT -> 64;
             default -> 0;
         };
     }
-
-    @Override
-    protected int getCapacity(int index, ItemResource resource) {
-        return (int) getCapacityAsLong(index, resource);
-    }
-
 }

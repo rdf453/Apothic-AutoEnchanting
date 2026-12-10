@@ -1,67 +1,73 @@
 package dev.rdf453.ApothicAutoEnchant.data;
 
+import java.util.function.Consumer;
+
+import com.google.gson.JsonObject;
+
 import dev.rdf453.ApothicAutoEnchant.ApothicAutoEnchanting;
 import dev.rdf453.ApothicAutoEnchant.table.AutoEnchantingTableBlock;
-import dev.shadowsoffire.apothic_enchanting.table.EnchantingStatRegistry.Stats;
-import dev.shadowsoffire.apothic_enchanting.table.infusion.InfusionRecipe;
-import dev.shadowsoffire.placebo.datagen.LegacyRecipeProvider;
-import net.minecraft.core.HolderLookup;
-import net.minecraft.core.registries.Registries;
+import dev.shadowsoffire.apotheosis.ench.table.EnchantingRecipe;
 import net.minecraft.data.PackOutput;
-import net.minecraft.data.recipes.RecipeOutput;
-import net.minecraft.resources.Identifier;
-import net.minecraft.resources.ResourceKey;
-import net.minecraft.world.item.ItemStackTemplate;
+import net.minecraft.data.recipes.FinishedRecipe;
+import net.minecraft.data.recipes.RecipeProvider;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.Items;
-import net.minecraft.world.item.crafting.Ingredient;
-import net.minecraft.world.item.crafting.Recipe;
-import net.neoforged.neoforge.common.extensions.IHolderLookupProviderExtension;
+import net.minecraftforge.registries.ForgeRegistries;
 
-import java.util.concurrent.CompletableFuture;
-
-public class EnchRecipeProvider extends LegacyRecipeProvider {
-    public EnchRecipeProvider(PackOutput output, CompletableFuture<HolderLookup.Provider> registry) {
-        super(output,registry, ApothicAutoEnchanting.MODID);
+public class EnchRecipeProvider extends RecipeProvider {
+    public EnchRecipeProvider(PackOutput output) {
+        super(output);
     }
 
     @Override
-    public String getName() {
-        return "Apothesis : Auto Enchanting Recipes";
-    }
+    protected void buildRecipes(Consumer<FinishedRecipe> consumer) {
+        consumer.accept(new FinishedRecipe() {
+            private final ResourceLocation id =
+                    new ResourceLocation(ApothicAutoEnchanting.MODID, "infusion/auto_enchanting_table");
 
-    @Override
-    @SuppressWarnings("deprecation")
-    protected void genRecipes(RecipeOutput recipeOutput, HolderLookup.Provider registry ) {
-        addInfusion("infusion/auto_enchanting_table",
-                new ItemStackTemplate(AutoEnchantingTableBlock.BLOCK_ITEM.get()),
-                Items.ENCHANTING_TABLE,
-                req(50, 70, 90),
-                max(-1, 85.0f, -1));
-    }
+            @Override
+            public void serializeRecipeData(JsonObject json) {
+                JsonObject input = new JsonObject();
+                input.addProperty("item", ForgeRegistries.ITEMS.getKey(Items.ENCHANTING_TABLE).toString());
+                json.add("input", input);
 
+                JsonObject requirements = new JsonObject();
+                requirements.addProperty("eterna", 50.0F);
+                requirements.addProperty("quanta", 70.0F);
+                requirements.addProperty("arcana", 90.0F);
+                json.add("requirements", requirements);
 
+                JsonObject maxRequirements = new JsonObject();
+                maxRequirements.addProperty("eterna", 100.0F);
+                maxRequirements.addProperty("quanta", 85.0F);
+                maxRequirements.addProperty("arcana", 100.0F);
+                json.add("max_requirements", maxRequirements);
 
+                JsonObject result = new JsonObject();
+                result.addProperty("item",
+                        ForgeRegistries.ITEMS.getKey(AutoEnchantingTableBlock.BLOCK_ITEM.get()).toString());
+                json.add("result", result);
+            }
 
-    private static Stats req(float eterna, float quanta, float arcana) {
-        return new Stats(30F, eterna, quanta, arcana, 0);
-    }
+            @Override
+            public ResourceLocation getId() {
+                return this.id;
+            }
 
-    private static Stats max(float maxEterna, float maxQuanta, float maxArcana) {
-        return new Stats(30F, maxEterna, maxQuanta, maxArcana, 0);
-    }
+            @Override
+            public net.minecraft.world.item.crafting.RecipeSerializer<?> getType() {
+                return EnchantingRecipe.SERIALIZER;
+            }
 
-    private void addInfusion(String path, ItemStackTemplate output, Object input, Stats requirements) {
-        addInfusion(path, output, input, requirements, InfusionRecipe.NO_MAX);
-    }
+            @Override
+            public JsonObject serializeAdvancement() {
+                return null;
+            }
 
-    private void addInfusion(String path, ItemStackTemplate output, Object input, Stats requirements, Stats maxRequirements) {
-        Ingredient ingredient = createInput(false, input).get(0);
-        InfusionRecipe recipe = new InfusionRecipe(output, ingredient, requirements, maxRequirements);
-        emitRecipe(path, recipe);
-    }
-
-    private void emitRecipe(String path, Recipe<?> recipe) {
-        Identifier id = Identifier.fromNamespaceAndPath(ApothicAutoEnchanting.MODID, path);
-        this.recipeOutput.accept(ResourceKey.create(Registries.RECIPE, id), recipe, null);
+            @Override
+            public ResourceLocation getAdvancementId() {
+                return null;
+            }
+        });
     }
 }

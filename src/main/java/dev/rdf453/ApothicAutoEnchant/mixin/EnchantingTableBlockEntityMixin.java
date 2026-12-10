@@ -9,11 +9,11 @@ import com.llamalad7.mixinextras.sugar.Local;
 import dev.rdf453.ApothicAutoEnchant.table.AutoEnchantingTableBlock;
 import dev.rdf453.ApothicAutoEnchant.table.TableBlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityType;
-import net.minecraft.world.level.block.entity.EnchantingTableBlockEntity;
+import net.minecraft.world.level.block.entity.EnchantmentTableBlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 
 
-@Mixin (EnchantingTableBlockEntity.class)
+@Mixin(EnchantmentTableBlockEntity.class)
 public class EnchantingTableBlockEntityMixin  {
     
     @ModifyArg(
@@ -25,13 +25,11 @@ public class EnchantingTableBlockEntityMixin  {
         ),
         index = 0
     )
-    private static BlockEntityType<?> useCustumType(
-        BlockEntityType<?> origin,
-        @Local (argsOnly = true) BlockState state
-    ) {
-        if (state.is(AutoEnchantingTableBlock.BLOCK_HOLDER.get())) {
-            return  TableBlockEntity.BLOCK_ENTITY_TYPE_HOLDER.get();
-        } 
-        else return origin;
+    private static BlockEntityType<?> useCustomType(
+            BlockEntityType<?> original,
+            @Local(argsOnly = true) BlockState state) {
+        return state.is(AutoEnchantingTableBlock.BLOCK_HOLDER.get())
+                ? TableBlockEntity.BLOCK_ENTITY_TYPE_HOLDER.get()
+                : original;
     }
 }

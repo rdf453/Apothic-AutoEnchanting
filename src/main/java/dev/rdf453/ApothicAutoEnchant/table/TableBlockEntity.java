@@ -1,4 +1,5 @@
 package dev.rdf453.ApothicAutoEnchant.table;
+
 import java.util.Optional;
 import java.util.UUID;
 
@@ -6,215 +7,234 @@ import com.mojang.authlib.GameProfile;
 
 import dev.rdf453.ApothicAutoEnchant.util.FindBlock;
 import dev.rdf453.ApothicAutoEnchant.util.XpTransfer;
+import dev.shadowsoffire.apotheosis.ench.table.ApothEnchantTile;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.registries.Registries;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
-import net.minecraft.network.chat.ComponentSerialization;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.world.ContainerHelper;
-import net.minecraft.world.inventory.ContainerLevelAccess;
-import net.minecraft.world.item.Item;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityType;
-import net.minecraft.world.level.block.entity.EnchantingTableBlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.storage.ValueInput;
-import net.minecraft.world.level.storage.ValueOutput;
-import net.neoforged.neoforge.capabilities.Capabilities;
-import net.neoforged.neoforge.capabilities.RegisterCapabilitiesEvent;
-import net.neoforged.neoforge.common.util.FakePlayer;
-import net.neoforged.neoforge.common.util.FakePlayerFactory;
-import net.neoforged.neoforge.registries.DeferredHolder;
-import net.neoforged.neoforge.registries.DeferredRegister;
+import net.minecraftforge.common.capabilities.Capability;
+import net.minecraftforge.common.capabilities.ForgeCapabilities;
+import net.minecraftforge.common.util.FakePlayer;
+import net.minecraftforge.common.util.FakePlayerFactory;
+import net.minecraftforge.common.util.LazyOptional;
+import net.minecraftforge.items.IItemHandler;
+import net.minecraftforge.registries.DeferredRegister;
+import net.minecraftforge.registries.ForgeRegistries;
+import net.minecraftforge.registries.RegistryObject;
 
+public class TableBlockEntity extends ApothEnchantTile {
+    private static final GameProfile GAME_PROFILE = new GameProfile(
+            UUID.fromString("eab7b8eb-83a5-eb85-b8ec-9888ec9e8400"), "Chunsik");
 
+    private final EnchantmentItemHandler inventory = new EnchantmentItemHandler(this::onInventoryChanged);
+    private LazyOptional<IItemHandler> inventoryCapability = LazyOptional.of(() -> this.inventory);
+    private EnchantMenu menu;
 
-public class TableBlockEntity extends EnchantingTableBlockEntity {
-    //이터나들 동기화코드 연결필요,싯팔 작동을 안하네 ㅋㅋㅋㅋ
-    private EnchantMenu Menu;
-    private static final GameProfile gp = new GameProfile(UUID.fromString("eab7b8eb-83a5-eb85-b8ec-9888ec9e8400"), "춘식이");
-    boolean setAutoEnabled = false;
-    boolean creativeAutomation = false;
+    boolean setAutoEnabled;
+    boolean creativeAutomation;
     int toggleCost = -1;
-    int xpTank = 0;
+    int xpTank;
     Optional<BlockPos> libraryPos = Optional.empty();
     Optional<BlockPos> chestPos = Optional.empty();
-    
-    
+
+    public static final DeferredRegister<BlockEntityType<?>> BLOCK_ENTITIES =
+            DeferredRegister.create(ForgeRegistries.BLOCK_ENTITY_TYPES, "apothic_auto_enchanting");
+    public static final RegistryObject<BlockEntityType<TableBlockEntity>> BLOCK_ENTITY_TYPE_HOLDER =
+            BLOCK_ENTITIES.register("table_block_entity", () ->
+                    BlockEntityType.Builder.of(TableBlockEntity::new, AutoEnchantingTableBlock.BLOCK_HOLDER.get())
+                            .build(null));
+
+    public TableBlockEntity(BlockPos pos, BlockState state) {
+        super(pos, state);
+    }
+
     public int getxpTank() {
-        return xpTank;
+        return this.xpTank;
     }
 
-    public TableBlockEntity(BlockPos Pos, BlockState State) {
-        super(Pos, State);
+    public EnchantmentItemHandler getInventory() {
+        return this.inventory;
     }
-    //데이터를 NBT로 저장
+
+    private void onInventoryChanged() {
+        this.setChanged();
+        if (this.menu != null) {
+            this.menu.syncEnchantmentSlots(this.inventory);
+        }
+    }
+
+    void setBaseFuel(ItemStack stack) {
+        this.inv.setStackInSlot(0, stack);
+    }
+
+    ItemStack getBaseFuel() {
+        return this.inv.getStackInSlot(0).copy();
+    }
+
     @Override
-    protected void saveAdditional(ValueOutput output){
-        super.saveAdditional(output);
-        //커스텀 이름 설정
+    public void saveAdditional(CompoundTag tag) {
+        super.saveAdditional(tag);
         if (this.hasCustomName()) {
-            output.storeNullable("CustomName", ComponentSerialization.CODEC, this.getCustomName());
+            tag.putString("CustomName", Component.Serializer.toJson(this.getCustomName()));
         }
-        output.putInt("ToggleCost", this.toggleCost);
-        output.putBoolean("SetAutoEnabled", this.setAutoEnabled);
-        output.putBoolean("CreativeAutomation", this.creativeAutomation);
-        output.putLong("XpTank", this.xpTank);
-        output.storeNullable("LibraryPos", BlockPos.CODEC, this.libraryPos.orElse(null));
-        
+        tag.putInt("ToggleCost", this.toggleCost);
+        tag.putBoolean("SetAutoEnabled", this.setAutoEnabled);
+        tag.putBoolean("CreativeAutomation", this.creativeAutomation);
+        tag.putInt("XpTank", this.xpTank);
+        tag.put("AutoInventory", this.inventory.serializeNBT());
+        this.libraryPos.ifPresent(pos -> tag.putLong("LibraryPos", pos.asLong()));
+        this.chestPos.ifPresent(pos -> tag.putLong("ChestPos", pos.asLong()));
     }
-    //NBT데이터를 불러오기\
+
     @Override
-    protected void loadAdditional(ValueInput input) {
-        super.loadAdditional(input);
-
-        Component loadedName = input.read("CustomName", ComponentSerialization.CODEC).orElse(null);
-
-        if (loadedName != null) {
-            // 부모 클래스에 이름 데이터 세팅
-            this.setCustomName(loadedName);
+    public void load(CompoundTag tag) {
+        super.load(tag);
+        if (tag.contains("CustomName", 8)) {
+            this.setCustomName(Component.Serializer.fromJson(tag.getString("CustomName")));
         }
-        this.setAutoEnabled = input.getBooleanOr("SetAutoEnabled", false);
-        this.creativeAutomation = input.getBooleanOr("CreativeAutomation", false);
-        this.toggleCost = input.getIntOr("ToggleCost",-1);
-        this.xpTank = Math.max(0, input.getIntOr("XpTank", 0));
-        this.libraryPos = input.read("LibraryPos", BlockPos.CODEC);
+        this.setAutoEnabled = tag.getBoolean("SetAutoEnabled");
+        this.creativeAutomation = tag.getBoolean("CreativeAutomation");
+        this.toggleCost = tag.contains("ToggleCost") ? tag.getInt("ToggleCost") : -1;
+        this.xpTank = Math.max(0, tag.getInt("XpTank"));
+        if (tag.contains("AutoInventory", 10)) {
+            this.inventory.deserializeNBT(tag.getCompound("AutoInventory"));
+        }
+        this.libraryPos = tag.contains("LibraryPos", 4)
+                ? Optional.of(BlockPos.of(tag.getLong("LibraryPos"))) : Optional.empty();
+        this.chestPos = tag.contains("ChestPos", 4)
+                ? Optional.of(BlockPos.of(tag.getLong("ChestPos"))) : Optional.empty();
     }
 
+    @Override
+    public <T> LazyOptional<T> getCapability(Capability<T> capability, net.minecraft.core.Direction side) {
+        if (capability == ForgeCapabilities.ITEM_HANDLER) {
+            return this.inventoryCapability.cast();
+        }
+        return super.getCapability(capability, side);
+    }
 
-//아
+    @Override
+    public void invalidateCaps() {
+        super.invalidateCaps();
+        this.inventoryCapability.invalidate();
+    }
+
+    @Override
+    public void reviveCaps() {
+        super.reviveCaps();
+        this.inventoryCapability = LazyOptional.of(() -> this.inventory);
+    }
+
     public void costSetter(int id) {
         AutomationUtils.costSetter(this, id);
     }
-//몰
-    public void toggleAutoEnabled(net.minecraft.world.entity.player.Player player) {
+
+    public void toggleAutoEnabled(Player player) {
         AutomationUtils.toggleAutoEnabled(this, player);
     }
-//라
-    public void inject10Lv(net.minecraft.world.entity.player.Player player) {
+
+    public void inject10Lv(Player player) {
         AutomationUtils.inject10Lv(this, player);
     }
-//써
-    public void injectAllLv(net.minecraft.world.entity.player.Player player) {
+
+    public void injectAllLv(Player player) {
         AutomationUtils.injectAllLv(this, player);
     }
-//글
-    public void eject10Lv(net.minecraft.world.entity.player.Player player) {
+
+    public void eject10Lv(Player player) {
         AutomationUtils.eject10Lv(this, player);
     }
-//것
-    public void ejectAllLv(net.minecraft.world.entity.player.Player player) {
+
+    public void ejectAllLv(Player player) {
         AutomationUtils.ejectAllLv(this, player);
     }
-//들
+
     public Level tableLevel() {
-        return this.level;
+        return this.getLevel();
     }
-//도서관/상자 위치 찾기
+
     private void finder() {
-        if(this.libraryPos.isEmpty()&&this.level != null) this.libraryPos = FindBlock.findLibraryPos(this.getBlockPos(),this.level);
-        if (this.level != null) {
-            if (this.chestPos.filter(pos -> FindBlock.isStorage(this.level.getBlockEntity(pos))).isEmpty()) {
-                this.chestPos = FindBlock.findChestPos(this.getBlockPos(), this.level);
-            }
+        Level level = this.getLevel();
+        if (level == null) {
+            return;
+        }
+        if (this.libraryPos.filter(pos -> level.getBlockEntity(pos) instanceof dev.shadowsoffire.apotheosis.ench.library.EnchLibraryTile).isEmpty()) {
+            this.libraryPos = FindBlock.findLibraryPos(this.getBlockPos(), level);
+        }
+        if (this.chestPos.filter(pos -> FindBlock.isStorage(level.getBlockEntity(pos))).isEmpty()) {
+            this.chestPos = FindBlock.findChestPos(this.getBlockPos(), level);
         }
     }
-//춘식이 소환
-    private FakePlayer summonChunSik(ServerLevel serverLevel) {    
-        return   FakePlayerFactory.get(serverLevel,gp);    
+
+    private FakePlayer summonChunSik(ServerLevel level) {
+        return FakePlayerFactory.get(level, GAME_PROFILE);
     }
 
-//메뉴 생성
-    private  EnchantMenu getMenu(ServerLevel serverLevel, FakePlayer fp) {
-        if(this.Menu == null){
-            EnchantmentItemHandler handler = this.getData(EnchantmentItemHandler.TYPE);
-        //임시 메뉴 생성
-        this.Menu = new EnchantMenu(
-                0,
-                fp.getInventory(),
-                ContainerLevelAccess.create(serverLevel,this.getBlockPos()),
-                handler,
-                this.getBlockPos()
-            );
+    private EnchantMenu getMenu(ServerLevel level, FakePlayer player) {
+        if (this.menu == null) {
+            this.menu = new EnchantMenu(
+                    0,
+                    player.getInventory(),
+                    this.getBlockPos(),
+                    this);
         }
-        return this.Menu;
-    }
-//가져오기
-    private  boolean bring(EnchantMenu Em) {
-        //청금석이 없을때
-            if(Em.getSlot(1).getItem().getCount()<3) 
-                if (!AutomationUtils.bringFuel(this, Em)) {
-                    this.setAutoEnabled = false;
-                    this.setChanged();
-                    return false;
-                }
-            //책이 없을때
-            if(!Em.getSlot(0).hasItem()) 
-                if (!AutomationUtils.bringBook(this,Em)) {
-                    this.setAutoEnabled = false;
-                    this.setChanged();
-                    return false;
-                }
-            Em.syncEnchantmentSlots(this.getData(EnchantmentItemHandler.TYPE));
-            return true;   
+        return this.menu;
     }
 
-    //인첸트 실시
+    private boolean bring(EnchantMenu menu) {
+        if (menu.getSlot(1).getItem().getCount() < 3 && !AutomationUtils.bringFuel(this, menu)) {
+            this.setAutoEnabled = false;
+            this.setChanged();
+            return false;
+        }
+        if (!menu.getSlot(0).hasItem() && !AutomationUtils.bringBook(this, menu)) {
+            this.setAutoEnabled = false;
+            this.setChanged();
+            return false;
+        }
+        menu.syncEnchantmentSlots(this.inventory);
+        return true;
+    }
+
     private void doEnchant() {
-        if(!this.setAutoEnabled ||this.toggleCost == -1 ) return;
-        finder();
+        if (!this.setAutoEnabled || this.toggleCost == -1) {
+            return;
+        }
+        this.finder();
 
-        //서버레벨로 캐스팅
-        if(this.level instanceof ServerLevel serverLevel){
-            FakePlayer fp = summonChunSik(serverLevel);
-            //춘식이 고정
-            fp.setPosRaw(
-                this.worldPosition.getX(),
-                this.worldPosition.getY(),
-                this.worldPosition.getZ()
-            );
-            Menu = getMenu(serverLevel, fp);
-            fp.getAbilities().instabuild = this.creativeAutomation;
+        if (this.getLevel() instanceof ServerLevel serverLevel) {
+            FakePlayer player = this.summonChunSik(serverLevel);
+            player.setPosRaw(this.worldPosition.getX(), this.worldPosition.getY(), this.worldPosition.getZ());
+            EnchantMenu menu = this.getMenu(serverLevel, player);
+            player.getAbilities().instabuild = this.creativeAutomation;
 
-            if(!bring(Menu)) return;
-            
-            
+            if (!this.bring(menu)) {
+                return;
+            }
+
             int storedXp = Math.max(0, this.xpTank);
-            int fakePlayerXp = XpTransfer.getTotalExperience(fp);
-            fp.giveExperiencePoints(storedXp - fakePlayerXp);
-            //인첸트 진행
-            boolean success = Menu.clickMenuButton(fp, toggleCost);
+            int fakePlayerXp = XpTransfer.getTotalExperience(player);
+            player.giveExperiencePoints(storedXp - fakePlayerXp);
+            boolean success = menu.clickMenuButton(player, this.toggleCost);
+            menu.syncStorageFromEnchantmentSlots();
 
-            this.xpTank = this.creativeAutomation ? storedXp : XpTransfer.getTotalExperience(fp);
-            if(success){
-                AutomationUtils.doTransfer(this, Menu);
-                this.setChanged();
+            this.xpTank = this.creativeAutomation ? storedXp : XpTransfer.getTotalExperience(player);
+            if (success) {
+                AutomationUtils.doTransfer(this, menu);
             }
-            else {
-                this.setChanged();
-            };
+            this.setChanged();
         }
     }
-    //틱이벤트 수행
-    public static void serverTick(Level level, BlockPos pos, BlockState state, EnchantingTableBlockEntity blockEntity) {
-        if (blockEntity != null) {
-            if (blockEntity instanceof TableBlockEntity tbe) {
-                tbe.doEnchant();
-            }
+
+    public static void serverTick(Level level, BlockPos pos, BlockState state, BlockEntity blockEntity) {
+        if (blockEntity instanceof TableBlockEntity table) {
+            table.doEnchant();
         }
     }
-    //레지스터 생성
-    public static final DeferredRegister<BlockEntityType<?>> BLOCK_ENTITIES = 
-        DeferredRegister.create(Registries.BLOCK_ENTITY_TYPE, "apothic_auto_enchanting");
-    //블럭엔티티 홀더에 추가
-    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<TableBlockEntity>> BLOCK_ENTITY_TYPE_HOLDER =
-        BLOCK_ENTITIES.register("table_block_entity", () ->
-            new BlockEntityType<>(
-                TableBlockEntity::new,
-                    AutoEnchantingTableBlock.BLOCK_HOLDER.get()
-                )
-        );
-    
-        
-
 }

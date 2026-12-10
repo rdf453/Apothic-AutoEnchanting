@@ -2,7 +2,7 @@ package dev.rdf453.ApothicAutoEnchant.util;
 
 import java.util.Optional;
 
-import dev.shadowsoffire.apothic_enchanting.library.EnchLibraryTile;
+import dev.shadowsoffire.apotheosis.ench.library.EnchLibraryTile;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.Container;
 import net.minecraft.world.level.Level;
