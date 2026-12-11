@@ -38,9 +38,9 @@ public class EnchRecipeProvider extends RecipeProvider {
                 json.add("requirements", requirements);
 
                 JsonObject maxRequirements = new JsonObject();
-                maxRequirements.addProperty("eterna", 100.0F);
+                maxRequirements.addProperty("eterna", -1.0F);
                 maxRequirements.addProperty("quanta", 85.0F);
-                maxRequirements.addProperty("arcana", 100.0F);
+                maxRequirements.addProperty("arcana", -1.0F);
                 json.add("max_requirements", maxRequirements);
 
                 JsonObject result = new JsonObject();
