@@ -18,6 +18,10 @@ In Creative Mode, put books and lapis lazuli in nearby storage, select an enchan
 - Forge 47.4.0+
 - Apotheosis 7.4.8
 
+## Auto enchanting table recipe
+- eterna : 50
+- quanta : 70~85
+- arcana : 90
 ---
 
 # Apothic Auto Enchanting
@@ -39,3 +43,8 @@ Apotheosis 애드온 모드입니다. **Apotheosis 7.4.8을 반드시 설치해�
 - Minecraft 1.20.1
 - Forge 47.4.0+
 - Apotheosis 7.4.8
+
+## 자동인첸트 테이블 레시피
+- 이터나 : 50
+- 퀀타 : 70~85
+- 아르카나 : 90
